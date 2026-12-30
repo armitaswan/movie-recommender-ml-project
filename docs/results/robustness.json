@@ -1,0 +1,74 @@
+{
+  "dataset": "movielens_100k",
+  "archive_sha256": "50d2a982c66986937beb9ffb3aa76efe955bf3d5c6b761f4e3a7cd717c6a3229",
+  "seed": 42,
+  "split_protocols": [
+    {
+      "protocol": "60/20/20",
+      "train": 60000,
+      "validation": 19999,
+      "test": 20001,
+      "eligible": 290,
+      "warm": 77,
+      "cold": 213,
+      "alpha": 0.75,
+      "train_cutoff": "1998-01-13 06:45:30+00:00",
+      "test_start": "1998-03-07 02:21:09+00:00",
+      "validation_ndcg_at_20": {
+        "0": 0.14437598647365152,
+        "0.25": 0.17861930348421598,
+        "0.5": 0.1839843011876497,
+        "0.75": 0.18649055150970975,
+        "1.0": 0.17563835669231032
+      }
+    },
+    {
+      "protocol": "70/15/15",
+      "train": 69997,
+      "validation": 15003,
+      "test": 15000,
+      "eligible": 212,
+      "warm": 57,
+      "cold": 155,
+      "alpha": 0.75,
+      "train_cutoff": "1998-02-09 15:46:04+00:00",
+      "test_start": "1998-03-27 22:07:03+00:00",
+      "validation_ndcg_at_20": {
+        "0": 0.12987821598369614,
+        "0.25": 0.16045616817595665,
+        "0.5": 0.16905079036228565,
+        "0.75": 0.17023166098482492,
+        "1.0": 0.16376856916047108
+      }
+    },
+    {
+      "protocol": "80/10/10",
+      "train": 79999,
+      "validation": 10001,
+      "test": 10000,
+      "eligible": 153,
+      "warm": 57,
+      "cold": 96,
+      "alpha": 0.75,
+      "train_cutoff": "1998-03-07 02:20:47+00:00",
+      "test_start": "1998-03-31 22:11:49+00:00",
+      "validation_ndcg_at_20": {
+        "0": 0.12573170235900225,
+        "0.25": 0.14968109877853647,
+        "0.5": 0.1525348710485283,
+        "0.75": 0.15398164932305516,
+        "1.0": 0.14077424204547584
+      }
+    }
+  ],
+  "paired_bootstrap_repeats": 2000,
+  "versions": {
+    "python": "3.12.16",
+    "numpy": "2.3.5",
+    "pandas": "2.2.3",
+    "scipy": "1.17.0",
+    "scikit-learn": "1.8.0",
+    "joblib": "1.5.3"
+  },
+  "warning": "Exploratory sensitivity and paired intervals; no multiplicity correction or independent claim of superiority."
+}

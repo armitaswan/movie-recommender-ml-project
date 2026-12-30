@@ -59,9 +59,52 @@ async function realBenchmark(){
   const cit=el("p",undefined,"research-source");cit.append(document.createTextNode("Source: "));const a=el("a","GroupLens MovieLens 100K");a.href="https://grouplens.org/datasets/movielens/100k/";a.target="_blank";a.rel="noopener";cit.append(a,document.createTextNode(" · Harper & Konstan (2015), DOI: "));const doi=el("a","10.1145/2827872");doi.href="https://doi.org/10.1145/2827872";doi.target="_blank";doi.rel="noopener";cit.append(doi,document.createTextNode(". Historical catalog and title/genre features; results do not establish present-day performance. No endorsement implied."));node.append(cit);
  }catch(e){node.replaceChildren(el("h3","Research benchmark"),el("p",e.message,"muted"))}
 }
+const ARCH={
+ ingest:{title:"From raw ratings to a clean catalog",description:"The original MovieLens archive is checksum-verified. IDs and timestamps are normalized, ratings are validated, and repeated interactions keep their earliest event.",bullets:["100,000 rating events; 1,682 items; 943 users","Title and genre metadata in MovieLens; richer metadata supported by the engine","No demographics or individual real-user records published"],files:["src/movielens.py","src/datasets.py"]},
+ split:{title:"Separate the future before fitting",description:"Global time cutoffs partition train, validation and test. The test period is never used to fit ranking parameters or tune alpha.",bullets:["69,997 training; 15,003 validation; 15,000 test events","Validation chooses hybrid alpha on NDCG@20","All methods use unseen candidates and rating ≥4 as relevance"],files:["src/experiment.py","src/train.py"]},
+ models:{title:"Five ranking signals, one shared catalog",description:"Popularity shrinks item means; content uses TF-IDF cosine; SVD reconstructs centered rating residuals; item-neighborhood uses sparse cosine. Hybrid blends relative score percentiles.",bullets:["Sparse feature and interaction matrices","History-derived taste vectors; seen items excluded","Missing taste signals fall back to popularity"],files:["src/engine.py"]},
+ evaluate:{title:"Frozen evaluation and independent serving",description:"Test ranking metrics and user-level uncertainty are aggregated, while a separate synthetic model powers the public browser demo. A FastAPI service can run the real model locally.",bullets:["Metrics at K=5, 10, 20; warm and cold cohorts","Sensitivity to cutoffs; paired intervals","Browser export avoids redistribution of licensed raw data"],files:["src/experiment.py","src/research.py","app/app.py","src/export_demo.py"]}
+};
+function architecture(stage){
+ const data=ARCH[stage],node=$("arch-detail"),left=el("div"),right=el("div");
+ document.querySelectorAll(".arch-node").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.stage===stage)));
+ left.append(el("h3",data.title),el("p",data.description));
+ const links=el("div",undefined,"arch-code");for(const file of data.files){const a=el("a",file);a.href="https://github.com/armitaswan/movie-recommender-ml-project/blob/portfolio/recommender-pro/"+file;a.target="_blank";a.rel="noopener";links.append(a)}left.append(links);
+ const ul=el("ul");for(const line of data.bullets)ul.append(el("li",line));right.append(ul);node.replaceChildren(left,right);
+}
+async function robustness(){
+ const node=$("robustness");
+ try{
+  const b=await request("/api/benchmark/robustness");
+  if(!b.available){node.replaceChildren(el("h3","Robustness & uncertainty"),el("p","Run python -m src.research to generate sensitivity and paired analysis.","muted"));return}
+  const title=el("h3","Robustness & uncertainty");
+  node.replaceChildren(title,el("p","Each chronological split refits all models and retunes the hybrid weight. Select the cohort to compare NDCG@10 across cutoff choices.","muted"));
+  const ctl=el("div",undefined,"bench-controls"),lab=el("label","Sensitivity cohort"),select=el("select");
+  for(const [v,t] of [["all","All eligible users"],["warm","Warm users"],["cold_user","Cold users"]]){const o=el("option",t);o.value=v;select.append(o)}lab.append(select);ctl.append(lab);node.append(ctl);
+  const wrap=el("div",undefined,"table-wrap"),table=el("table",undefined,"results-table");wrap.append(table);node.append(wrap);
+  const methods=["popular","content","latent","knn","hybrid"],labels={popular:"Popularity",content:"Content",latent:"Latent factors",knn:"Item-KNN",hybrid:"Hybrid"};
+  const names=b.provenance.split_protocols.map(p=>p.protocol);
+  function draw(){table.replaceChildren();
+    const hr=el("tr");for(const label of ["Method",...names])hr.append(el("th",label));const head=el("thead");head.append(hr);table.append(head);
+    const body=el("tbody"),rows=b.sensitivity.filter(x=>x.cohort===select.value);
+    for(const m of methods){const tr=el("tr");tr.append(el("td",labels[m]));for(const n of names){const values=rows.filter(x=>x.protocol===n),r=values.find(x=>x.method===m);const td=el("td",r.ndcg.toFixed(3));if(r.ndcg===Math.max(...values.map(x=>x.ndcg)))td.className="best";tr.append(td)}body.append(tr)}table.append(body);
+    const counts=el("tr");counts.append(el("td","Eligible users"));for(const n of names){counts.append(el("td",String(rows.find(x=>x.protocol===n).users)))}body.append(counts);
+  }
+  select.onchange=draw;draw();
+  node.append(el("p","Alpha = 0.75 in all three protocols. Item-KNN leads the overall and warm NDCG@10 descriptively at each cutoff. Cohorts overlap and change, so these are not independent replications.","research-note"));
+  const h=el("h3","Paired user-level differences");h.style.marginTop="24px";node.append(h,el("p","Main 70/15/15 protocol · ΔNDCG@10 · 2,000 paired bootstrap resamples","muted"));
+  const rowControl=el("div",undefined,"bench-controls"),label=el("label","Paired comparison cohort"),pairSelect=el("select");for(const [v,t] of [["all","All eligible · 212"],["warm","Warm · 57"],["cold_user","Cold · 155"]]){const o=el("option",t);o.value=v;pairSelect.append(o)}label.append(pairSelect);rowControl.append(label);node.append(rowControl);
+  const intervals=el("div");node.append(intervals);const f=n=>(n>0?"+":"")+n.toFixed(4);
+  function showPairs(){intervals.replaceChildren();for(const p of b.paired.filter(q=>q.cohort===pairSelect.value)){const row=el("div",undefined,"interval-row"),left=el("span",p.comparison.replace("knn","Item-KNN").replace("popular","popularity").replace("hybrid","Hybrid"));left.append(el("small",p.users+" paired users"));const right=el("span",f(p.mean_delta));right.append(el("small","95% interval ["+f(p.ci95_low)+", "+f(p.ci95_high)+"]"));row.append(left,right);intervals.append(row)}}
+  pairSelect.onchange=showPairs;showPairs();
+  node.append(el("p","All non-degenerate intervals include zero. No statistically reliable advantage or causal effect is established; comparisons are exploratory and not corrected for multiplicity.","research-note"));
+ }catch(e){node.replaceChildren(el("h3","Robustness & uncertainty"),el("p",e.message,"muted"))}
+}
+document.querySelectorAll(".arch-node").forEach(b=>b.addEventListener("click",()=>architecture(b.dataset.stage)));architecture("ingest");
+$("copy-command").onclick=async()=>{const v=$("copy-command").parentElement.querySelector("code").textContent;try{await navigator.clipboard.writeText(v);$("copy-status").textContent="Copied"}catch{$("copy-status").textContent="Select the commands to copy."}};
 $("search").addEventListener("input",()=>{clearTimeout(timer);timer=setTimeout(()=>loadCatalog($("search").value).catch(e=>$("message").textContent=e.message),180)});
 $("alpha").oninput=()=>{$("alpha-value").textContent=Math.round($("alpha").value*100)+"%"};
 $("method").onchange=()=>{$("alpha").disabled=$("method").value!=="hybrid"};
 $("recommend").onclick=recommend;
 $("reset").onclick=()=>{chosen.clear();$("search").value="";$("user").value="";$("method").value="hybrid";$("alpha").value=initialAlpha;$("alpha").disabled=false;$("alpha").oninput();drawSelected();loadCatalog().then(recommend).catch(e=>$("message").textContent=e.message)};
-(async()=>{try{const data=await loadCatalog();source=data.dataset;initialAlpha=data.alpha;$("source").textContent=source==="synthetic_demo"?"Synthetic demo":"Research dataset";$("catalog-count").textContent=data.total.toLocaleString()+" catalog films";$("alpha").value=initialAlpha;$("alpha").oninput();for(const u of data.example_users){const option=el("option","Example user "+u);option.value=u;$("user").append(option)}await recommend();await benchmark();await realBenchmark()}catch(e){$("message").textContent=e.message;$("source").textContent="Offline"}})();
+(async()=>{try{const data=await loadCatalog();source=data.dataset;initialAlpha=data.alpha;$("source").textContent=source==="synthetic_demo"?"Synthetic demo":"Research dataset";$("catalog-count").textContent=data.total.toLocaleString()+" catalog films";$("alpha").value=initialAlpha;$("alpha").oninput();for(const u of data.example_users){const option=el("option","Example user "+u);option.value=u;$("user").append(option)}await recommend();await benchmark();await realBenchmark();await robustness()}catch(e){$("message").textContent=e.message;$("source").textContent="Offline"}})();

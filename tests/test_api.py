@@ -35,3 +35,12 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(data["report"]["test_cold_users"],155)
         self.assertEqual(len(data["metrics"]),120)
         self.assertFalse(any("userId" in row for row in data["metrics"]))
+
+    def test_robustness_aggregate(self):
+        result=self.client.get("/api/benchmark/robustness")
+        self.assertEqual(result.status_code,200)
+        data=result.json()
+        self.assertTrue(data["available"])
+        self.assertEqual(len(data["sensitivity"]),45)
+        self.assertEqual(len(data["paired"]),9)
+        self.assertFalse(any("userId" in row for row in data["paired"]))

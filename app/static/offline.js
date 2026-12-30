@@ -8,6 +8,7 @@ function offlineRequest(path, options){
  }
  if(path==="/api/benchmark")return D.benchmark;
  if(path==="/api/benchmark/real")return D.real_benchmark||{available:false};
+ if(path==="/api/benchmark/robustness")return D.robustness||{available:false};
  const b=JSON.parse(options.body),h={...(D.histories[b.user_id]||{})};
  for(const id of b.favorites)h[id]=5;
  const liked=Object.keys(h).map(Number).filter(id=>h[id]>3), weights=liked.map(id=>h[id]-3);

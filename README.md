@@ -56,6 +56,10 @@ The container builds the synthetic benchmark and serves the complete application
 
 These methods share a fixed catalog, exclude previously seen films, and handle missing taste signals with a popularity fallback. Signal bars are **relative score percentiles**, not probabilities or causal explanations. Explanations show actual overlapping metadata.
 
+## Research brief
+
+[Academic research brief](docs/research-brief.md) summarizes the question, architecture, measured findings, paired uncertainty and chronological sensitivity checks.
+
 ## Research protocol
 
 1. Normalize IDs, timestamps, metadata and ratings, deduplicating user-item interactions.
@@ -81,6 +85,14 @@ CINESCOPE_MODEL=artifacts/movielens100k/model.joblib python -m app.app
 ```
 
 The original [GroupLens usage conditions](https://grouplens.org/datasets/movielens/100k/) apply: noncommercial research, attribution, no redistribution without permission. Cite Harper & Konstan (2015), DOI: 10.1145/2827872. No endorsement implied.
+
+### Robustness and paired uncertainty
+
+```bash
+python -m src.research --bootstrap 2000
+```
+
+Refits and retunes the five methods on 60/20/20, 70/15/15 and 80/10/10 chronological partitions; reports NDCG@10 and recall by warm/cold cohort. Paired user-level bootstrap deltas with 2,000 resamples are reported for the main protocol, without a significance claim. See [research brief](docs/research-brief.md), [sensitivity](docs/results/sensitivity.csv), [paired intervals](docs/results/paired.csv), and [provenance](docs/results/robustness.json).
 
 ### Evaluate your own dataset
 

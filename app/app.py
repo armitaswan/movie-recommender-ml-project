@@ -88,6 +88,17 @@ def real_benchmark():
         "metrics":pd.read_csv(folder/"metrics.csv").fillna("").to_dict("records"),
         "segments":pd.read_csv(folder/"segments.csv").to_dict("records")}
 
+@app.get("/api/benchmark/robustness")
+def robustness():
+    folder=ROOT/"docs"/"results"
+    if not (folder/"robustness.json").exists():
+        return {"available":False}
+    import pandas as pd
+    return {"available":True,
+        "provenance":json.loads((folder/"robustness.json").read_text()),
+        "sensitivity":pd.read_csv(folder/"sensitivity.csv").to_dict("records"),
+        "paired":pd.read_csv(folder/"paired.csv").to_dict("records")}
+
 if __name__=="__main__":
     import uvicorn
     uvicorn.run(app,host="0.0.0.0",port=int(os.getenv("PORT","8000")))

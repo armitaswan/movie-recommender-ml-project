@@ -37,6 +37,11 @@ def main():
         payload["real_benchmark"]={"available":True,"dataset":"movielens_100k",
             "report":json.loads((real_folder/"run.json").read_text()),
             "metrics":metrics.fillna("").to_dict("records"),"segments":segments.to_dict("records")}
+    if (real_folder/"robustness.json").exists():
+        payload["robustness"]={"available":True,
+            "provenance":json.loads((real_folder/"robustness.json").read_text()),
+            "sensitivity":pd.read_csv(real_folder/"sensitivity.csv").to_dict("records"),
+            "paired":pd.read_csv(real_folder/"paired.csv").to_dict("records")}
     static=ROOT/"app"/"static"
     html=(static/"index.html").read_text().replace('<link rel="stylesheet" href="/static/style.css">',"<style>"+(static/"style.css").read_text()+"</style>")
     html=html.replace('href="/"','href="#"').replace('<a href="/docs">API</a>','<a href="https://github.com/armitaswan/movie-recommender-ml-project/tree/portfolio/recommender-pro">Source</a>')
