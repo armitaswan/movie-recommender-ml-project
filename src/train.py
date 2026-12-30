@@ -1,50 +1,25 @@
+"""Train and evaluate using the same immutable chronological split."""
 import argparse
 from pathlib import Path
-import pandas as pd
 import joblib
+from .datasets import ROOT, load_dataset
+from .experiment import run
 
-from .content_based import ContentIndexer
-from .collaborative import CFRecommender
-from .neighborhood import KNNRecommender, KNNConfig
-from .baselines import imdb_wr
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--demo",action="store_true",help="Run against the fictional bundled dataset")
+    parser.add_argument("--data-dir",type=Path,default=ROOT/"data")
+    parser.add_argument("--output-dir",type=Path,default=None)
+    parser.add_argument("--k",nargs="+",type=int,default=[5,10])
+    parser.add_argument("--bootstrap",type=int,default=300)
+    args=parser.parse_args()
+    if min(args.k)<1 or args.bootstrap<1: parser.error("positive k and bootstrap required")
+    out=args.output_dir or ROOT/"artifacts"/("demo" if args.demo else "real")
+    movies,ratings=load_dataset(args.data_dir,args.demo)
+    model,report,summary=run(movies,ratings,out,"synthetic_demo" if args.demo else "user_supplied_dataset",tuple(sorted(set(args.k))),args.bootstrap)
+    joblib.dump({"model":model,"alpha":report["alpha"],"dataset":report["dataset"]},out/"model.joblib")
+    print(summary[summary.metric=="ndcg"].to_string(index=False))
+    print("Artifacts:",out)
 
-MODELS = Path(__file__).resolve().parents[1] / "models"
-DATA = Path(__file__).resolve().parents[1] / "data"
-ART = Path(__file__).resolve().parents[1] / "artifacts"
-
-def main(alpha: float, k: int):
-    movies = pd.read_parquet(DATA / "movies.parquet")
-    links = pd.read_parquet(DATA / "links.parquet")
-    ratings = pd.read_parquet(DATA / "ratings.parquet")
-    joined = pd.read_parquet(DATA / "movies_joined.parquet")
-
-    MODELS.mkdir(parents=True, exist_ok=True)
-    ART.mkdir(parents=True, exist_ok=True)
-
-    wr, info = imdb_wr(ratings)
-    wr.to_csv(ART / "baseline_wr.csv", index=False)
-    joblib.dump(info, ART / "baseline_wr_info.joblib")
-
-    cb = ContentIndexer()
-    cb.fit(joined)
-    cb.save(str(MODELS))
-
-    cf = CFRecommender()
-    cf.fit(ratings)
-    cf.save(str(MODELS))
-
-    # Neighborhood (item-item kNN)
-    knn = KNNRecommender(KNNConfig())
-    knn.fit(ratings)
-    knn.save(str(MODELS))
-
-
-    joblib.dump({"alpha": alpha, "k": k}, MODELS / "hybrid_cfg.joblib")
-    print("Training complete.")
-
-if __name__ == "__main__":
-    p = argparse.ArgumentParser()
-    p.add_argument("--alpha", type=float, default=0.6)
-    p.add_argument("--k", type=int, default=10)
-    args = p.parse_args()
-    main(alpha=args.alpha, k=args.k)
+if __name__=="__main__":
+    main()

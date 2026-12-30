@@ -1,86 +1,82 @@
-import gradio as gr
-import pandas as pd
-import numpy as np
+"""Run: python -m app.app. Demo works without downloads or credentials."""
 from pathlib import Path
+from functools import lru_cache
+import os
+import json
 import joblib
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+from src.datasets import demo_dataset,ROOT
+from src.engine import Recommender, METHODS
+from src.experiment import temporal_split,tune_alpha
 
-from src.content_based import ContentIndexer
-from src.collaborative import CFRecommender
-from src.hybrid import HybridRecommender, HybridCfg
+STATIC=Path(__file__).parent/"static"
+app=FastAPI(title="CineScope",version="2.0",description="Content and collaborative movie recommendation research demo")
+app.mount("/static",StaticFiles(directory=STATIC),name="static")
 
-ROOT = Path(__file__).resolve().parents[1]
-MODELS = ROOT / "models"
-DATA = ROOT / "data"
+@lru_cache(maxsize=1)
+def state():
+    path=os.getenv("CINESCOPE_MODEL")
+    if path:
+        bundle=joblib.load(path) # Only load model artifacts you created yourself.
+        return bundle["model"],bundle["alpha"],bundle["dataset"]
+    movies,ratings=demo_dataset()
+    train,val,_=temporal_split(ratings)
+    model=Recommender().fit(movies,train)
+    alpha,_=tune_alpha(model,val)
+    return model,alpha,"synthetic_demo"
 
-cb = ContentIndexer.load(str(MODELS))
-cf = CFRecommender.load(str(MODELS))
-cfg = joblib.load(MODELS / "hybrid_cfg.joblib")
-hy = HybridRecommender(cb, cf, HybridCfg(alpha=cfg["alpha"]))
+class Request(BaseModel):
+    favorites:list[int]=Field(default_factory=list,max_length=30)
+    user_id:int|None=None
+    method:str="hybrid"
+    k:int=Field(default=8,ge=1,le=30)
+    alpha:float|None=Field(default=None,ge=0,le=1)
 
-movies = pd.read_parquet(DATA / "movies_joined.parquet")[["movieId","title","genres","cast","poster_path"]]
-ratings = pd.read_parquet(DATA / "ratings.parquet")
+@app.get("/")
+def root():
+    return FileResponse(STATIC/"index.html")
 
-def _poster_url(row):
-    p = row.get("poster_path")
-    if isinstance(p, str) and p.strip():
-        return f"https://image.tmdb.org/t/p/w185{p}"
-    return None
+@app.get("/api/catalog")
+def catalog(q:str="",limit:int=80):
+    model,alpha,source=state()
+    selected=model.movies
+    if q.strip():
+        selected=selected[selected.title.str.contains(q.strip(),case=False,regex=False)]
+    return {"movies":selected[["movieId","title","year","genres"]].head(min(max(1,limit),100)).to_dict("records"),
+            "total":len(model.ids),"dataset":source,"alpha":alpha,"methods":METHODS,
+            "example_users":sorted(model.users)[:8]}
 
-def _explain(row):
-    g = row["genres"][:3] if isinstance(row["genres"], list) else []
-    c = row["cast"][:3] if isinstance(row["cast"], list) else []
-    bits = []
-    if g: bits.append("Genres: " + ", ".join(g))
-    if c: bits.append("Cast: " + ", ".join(c))
-    return " | ".join(bits) if bits else "Similar to your tastes"
+@app.post("/api/recommend")
+def recommendations(request:Request):
+    model,alpha,source=state()
+    if request.method not in METHODS:
+        raise HTTPException(status_code=400,detail="Unknown recommendation method")
+    if any(i not in model.index for i in request.favorites):
+        raise HTTPException(status_code=400,detail="Favorite movie ID not in catalog")
+    if request.user_id is not None and request.user_id not in model.users:
+        raise HTTPException(status_code=400,detail="Unknown training user")
+    actual_alpha=alpha if request.alpha is None else request.alpha
+    results=model.recommend(request.user_id,request.favorites,request.k,request.method,actual_alpha)
+    return {"results":results,"method":request.method,"alpha":actual_alpha,"dataset":source}
 
-def recommend(uid, fav_titles, k):
-    seen = ratings[ratings["userId"] == uid]["movieId"].tolist() if uid is not None else []
-    hist = ratings[ratings["userId"] == uid][["movieId","rating"]] if uid is not None else pd.DataFrame(columns=["movieId","rating"])
-    uv = cb.build_user(hist, movies)
+@app.get("/api/benchmark")
+def benchmark():
+    _,_,source=state()
+    configured=os.getenv("CINESCOPE_MODEL")
+    folder=Path(configured).parent if configured else ROOT/"artifacts"/"demo"
+    if not (folder/"metrics.csv").exists() or not (folder/"run.json").exists():
+        return {"available":False,"dataset":source}
+    import pandas as pd
+    metrics=pd.read_csv(folder/"metrics.csv")
+    report=json.loads((folder/"run.json").read_text())
+    if report["dataset"]!=source:
+        return {"available":False,"dataset":source}
+    values=metrics[(metrics.k==10)&(metrics.metric.isin(["ndcg","recall","coverage"]))].fillna("")
+    return {"available":True,"dataset":source,"report":report,"metrics":values.to_dict("records")}
 
-    if len(seen) == 0 and fav_titles:
-        fav = movies[movies["title"].str.lower().isin([t.strip().lower() for t in fav_titles.split(",")])]
-        pseudo = pd.DataFrame({"movieId": fav["movieId"], "rating": 5.0})
-        uv = cb.build_user(pseudo, movies)
-
-    items = hy.recommend(user_id=uid, user_profile_vec=uv, k=k, exclude_seen=seen)  # (mid, score, cf_z, cb_z)
-    cards = []
-    table = []
-    for mid, score, cfz, cbz in items:
-        row = movies[movies["movieId"] == mid].iloc[0].to_dict()
-        url = _poster_url(row)
-        title = row.get("title","(unknown)")
-        why = _explain(row)
-        cb_share = (cbz / (abs(cfz) + abs(cbz) + 1e-9))
-        # کارت گالری
-        if url:
-            cards.append((url, f"{title}\nCB share: {cb_share:.2f}\n{why}"))
-        else:
-            cards.append((None, f"{title}\nCB share: {cb_share:.2f}\n{why}"))
-        # جدول
-        table.append([title, float(score), float(cfz), float(cbz), why, url or ""])
-    df = pd.DataFrame(table, columns=["Title","Score","CF_z","CB_z","Why this","Poster URL"])
-    return cards, df
-
-with gr.Blocks(title="Movie Recommender (Hybrid)") as demo:
-    gr.Markdown("# 🎬 Movie Recommender — Hybrid (CB + CF)")
-    with gr.Row():
-        uid = gr.Number(label="User ID (optional)", value=None)
-        fav = gr.Textbox(label="Favorite titles (comma-separated)")
-        k = gr.Slider(5, 30, value=10, step=1, label="How many?")
-    btn = gr.Button("Recommend")
-    gallery = gr.Gallery(label="Top-K with posters").style(grid=[5], height="auto")
-    out = gr.Dataframe(headers=["Title","Score","CF_z","CB_z","Why this","Poster URL"], interactive=False)
-
-    def _wrap(uid_val, fav_val, k_val):
-        try:
-            uid_i = int(uid_val) if uid_val not in (None, "") else None
-        except Exception:
-            uid_i = None
-        return recommend(uid_i, fav_val, int(k_val))
-
-    btn.click(_wrap, [uid, fav, k], [gallery, out])
-
-if __name__ == "__main__":
-    demo.launch()
+if __name__=="__main__":
+    import uvicorn
+    uvicorn.run(app,host="0.0.0.0",port=int(os.getenv("PORT","8000")))
