@@ -27,8 +27,8 @@ Precision and recall are binary-relevance top-K metrics with fixed K denominator
 ## Scientific limitations and next experiments
 
 - The synthetic data intentionally contains genre preference structure. This favors content-based methods and cannot validate performance on authentic users.
-- The demo split includes no entirely cold users. The popularity fallback is unit-tested, but cold-user quality requires a suitable real-data cohort.
-- A single global split is not enough to establish robust performance across periods. Evaluate rolling-origin cutoffs and multiple datasets.
+- The synthetic split includes no entirely cold users. MovieLens 100K has 155 cold and 57 warm eligible test users; the separate segment results quantify the fallback and personalization tradeoff.
+- A single global split is not enough to establish robust performance across periods. Evaluate rolling-origin cutoffs and multiple datasets. The real benchmark uses only MovieLens title/genre features rather than full plot or cast metadata.
 - Explicit future likes do not fully represent satisfaction; unrated films are unknown, not necessarily negatives.
 - No test-set tuning, claims of causal explanation, fabricated scores, or production-quality generalization claims.
 - Full-catalog ranking is exact but the per-user cost can be substantial on large datasets. Start with a small matched catalog; consider approximate nearest neighbor retrieval and batched evaluation after establishing the exact baseline.

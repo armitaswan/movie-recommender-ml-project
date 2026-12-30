@@ -6,11 +6,13 @@ Built from the original movie recommender course project. The original implement
 
 ## Explore the demo
 
+**[Live CineScope demo](https://cinescope-recommendation-lab.mahditk.chatgpt.site)** — interactive synthetic recommendations and the real MovieLens research dashboard, publicly accessible without a login.
+
 - **[Standalone offline demo](demo/index.html):** download this single HTML file from GitHub (Raw → Save As) and open it in a browser. It runs entirely offline with a small fictional catalog and Python-generated model similarities.
 - **Full Python application:** search the catalog, choose favorites, compare five recommendation approaches, change hybrid weighting and inspect relative signal strength on each recommendation.
 - FastAPI exposes an interactive OpenAPI reference at `/docs`.
 
-The demonstration dataset is deliberately synthetic (36 fictional movies and 2,640 generated interactions from 120 simulated users). No real rating data, private user information, API keys, posters or copyrighted media are bundled. Its metrics are a smoke test of the methodology, not evidence of real-world quality.
+The demonstration dataset is deliberately synthetic (36 fictional movies and 2,640 generated interactions from 120 simulated users). No real rating data, private user information, API keys, posters or copyrighted media are bundled. Its metrics are a smoke test of the methodology, not evidence of real-world quality. The separate MovieLens 100K research benchmark uses 100,000 real ratings; see the [measured results](docs/movielens-results.md).
 
 ## Quick start
 
@@ -40,7 +42,7 @@ docker build -t cinescope .
 docker run --rm -p 8000:8000 cinescope
 ```
 
-The container builds the synthetic benchmark and serves the complete application. It is suitable for deployment to a Docker-capable host; set the `PORT` environment variable if needed. No hosting account or deployment is configured by this branch.
+The container builds the synthetic benchmark and serves the complete application. It is suitable for deployment to a Docker-capable host; set the `PORT` environment variable if needed. The browser-only demo is hosted separately; the full Python API is still available for local or Docker deployment.
 
 ## Methods
 
@@ -59,12 +61,26 @@ These methods share a fixed catalog, exclude previously seen films, and handle m
 1. Normalize IDs, timestamps, metadata and ratings, deduplicating user-item interactions.
 2. Split interactions by global chronological cutoffs (approximately 70/15/15), keeping tied timestamps together.
 3. Fit every rating-dependent method only on the training partition.
-4. Tune hybrid weight on validation NDCG@10, over a predefined five-point grid.
+4. Tune hybrid weight on validation NDCG at the largest configured K, over a predefined five-point grid.
 5. Evaluate the frozen model on held-out test interactions rated at least 4/5; rank against unseen catalog candidates.
 6. Report Precision, Recall, Hit Rate, MAP, NDCG, Novelty, Intra-list Diversity and global Catalog Coverage at 5 and 10; calculate 95% bootstrap intervals over eligible users, seed 42.
 7. Export per-user metrics, summary, segments and the exact data split to CSV/JSON.
 
-See [methodology and limitations](docs/methodology.md) and [synthetic benchmark](docs/demo-results.md).
+See [methodology and limitations](docs/methodology.md), [synthetic benchmark](docs/demo-results.md), and [MovieLens 100K results](docs/movielens-results.md).
+
+### Reproduce the real-data benchmark
+
+```bash
+python -m src.train --movielens --k 5 10 20 --bootstrap 1000
+```
+
+This downloads the fixed original MovieLens 100K archive directly from GroupLens and verifies its SHA-256. It uses title/genre metadata and ratings, not demographics. Raw data and fitted artifacts stay local, not on GitHub or the hosted demo. For personal research only, you can run the real-data model locally:
+
+```bash
+CINESCOPE_MODEL=artifacts/movielens100k/model.joblib python -m app.app
+```
+
+The original [GroupLens usage conditions](https://grouplens.org/datasets/movielens/100k/) apply: noncommercial research, attribution, no redistribution without permission. Cite Harper & Konstan (2015), DOI: 10.1145/2827872. No endorsement implied.
 
 ### Evaluate your own dataset
 
@@ -92,7 +108,7 @@ python -m src.export_demo
 python -m tests.check_offline     # requires Node.js
 ```
 
-The CI workflow repeats tests and the synthetic experiment on Python 3.11/3.12. Offline ranking parity is tested against the Python model. Benchmark results on actual movie ratings remain to be measured; the original dataset was not available in the repository.
+The CI workflow repeats tests and the synthetic experiment on Python 3.11/3.12. Offline ranking parity is tested against the Python model. The MovieLens benchmark is measured on the official 100K dataset and documented in docs/results. The original TMDB-based coursework dataset was not available; the real-data benchmark therefore uses only MovieLens title/genre metadata.
 
 ## Project map
 

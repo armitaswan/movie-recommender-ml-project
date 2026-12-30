@@ -108,12 +108,12 @@ def run(movies,ratings,out_dir,source="real",k_values=(5,10),bootstrap=300):
     frame.to_csv(out_dir/"per_user.csv",index=False)
     summary.to_csv(out_dir/"metrics.csv",index=False)
     segments.to_csv(out_dir/"segments.csv",index=False)
-    report={"dataset":source,"catalog_items":len(movies),"interactions":len(ratings),
+    report={"dataset":source,"catalog_items":len(movies),"interactions":len(ratings),"total_users":int(ratings.userId.nunique()),
         "split":{name:{"interactions":len(d),"start":str(d.timestamp.min()),"end":str(d.timestamp.max())}
                  for name,d in [("train",train),("validation",val),("test",test)]},
         "eligible_validation_users":len(targets(model,val)),
         "eligible_test_users":int(frame.userId.nunique()),"alpha":alpha,
-        "validation_ndcg":scores,"relevance_threshold":4,"seed":42,"bootstrap_resamples":bootstrap,
+        "validation_ndcg":scores,"tuning_k":max(k_values),"relevance_threshold":4,"seed":42,"bootstrap_resamples":bootstrap,
         "test_cold_users":int(frame[frame.segment=="cold_user"].userId.nunique()),
         "note":"Model fit on training only; validation selects alpha; test never used for training or selection."}
     (out_dir/"run.json").write_text(json.dumps(report,indent=2))

@@ -7,6 +7,7 @@ function offlineRequest(path, options){
    return {movies:D.movies.filter(m=>m.title.toLowerCase().includes(query.toLowerCase())),total:N,dataset:"synthetic_demo",alpha:D.alpha,example_users:Object.keys(D.histories).map(Number)};
  }
  if(path==="/api/benchmark")return D.benchmark;
+ if(path==="/api/benchmark/real")return D.real_benchmark||{available:false};
  const b=JSON.parse(options.body),h={...(D.histories[b.user_id]||{})};
  for(const id of b.favorites)h[id]=5;
  const liked=Object.keys(h).map(Number).filter(id=>h[id]>3), weights=liked.map(id=>h[id]-3);

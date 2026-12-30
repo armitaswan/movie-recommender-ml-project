@@ -77,6 +77,17 @@ def benchmark():
     values=metrics[(metrics.k==10)&(metrics.metric.isin(["ndcg","recall","coverage"]))].fillna("")
     return {"available":True,"dataset":source,"report":report,"metrics":values.to_dict("records")}
 
+@app.get("/api/benchmark/real")
+def real_benchmark():
+    folder=ROOT/"docs"/"results"
+    if not (folder/"metrics.csv").exists():
+        return {"available":False}
+    import pandas as pd
+    return {"available":True,"dataset":"movielens_100k",
+        "report":json.loads((folder/"run.json").read_text()),
+        "metrics":pd.read_csv(folder/"metrics.csv").fillna("").to_dict("records"),
+        "segments":pd.read_csv(folder/"segments.csv").to_dict("records")}
+
 if __name__=="__main__":
     import uvicorn
     uvicorn.run(app,host="0.0.0.0",port=int(os.getenv("PORT","8000")))

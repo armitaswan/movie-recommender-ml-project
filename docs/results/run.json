@@ -1,0 +1,40 @@
+{
+  "dataset": "movielens_100k",
+  "catalog_items": 1682,
+  "interactions": 100000,
+  "split": {
+    "train": {
+      "interactions": 69997,
+      "start": "1997-09-20 03:05:10+00:00",
+      "end": "1998-02-09 15:46:04+00:00"
+    },
+    "validation": {
+      "interactions": 15003,
+      "start": "1998-02-09 15:47:51+00:00",
+      "end": "1998-03-27 22:06:54+00:00"
+    },
+    "test": {
+      "interactions": 15000,
+      "start": "1998-03-27 22:07:03+00:00",
+      "end": "1998-04-22 23:10:38+00:00"
+    }
+  },
+  "eligible_validation_users": 239,
+  "eligible_test_users": 212,
+  "alpha": 0.75,
+  "validation_ndcg": {
+    "0": 0.12987821598369614,
+    "0.25": 0.16045616817595665,
+    "0.5": 0.16905079036228565,
+    "0.75": 0.17023166098482492,
+    "1.0": 0.16376856916047108
+  },
+  "relevance_threshold": 4,
+  "seed": 42,
+  "bootstrap_resamples": 1000,
+  "test_cold_users": 155,
+  "note": "Model fit on training only; validation selects alpha; test never used for training or selection.",
+  "tuning_k": 20,
+  "archive_sha256": "50d2a982c66986937beb9ffb3aa76efe955bf3d5c6b761f4e3a7cd717c6a3229",
+  "total_users": 943
+}

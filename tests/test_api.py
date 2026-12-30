@@ -23,3 +23,15 @@ class ApiTests(unittest.TestCase):
     def test_validation(self):
         for body in ({"k":0},{"favorites":[9999]},{"method":"invalid"},{"user_id":99999}):
             self.assertIn(self.client.post("/api/recommend",json=body).status_code,[400,422])
+
+    def test_real_aggregate_benchmark(self):
+        result=self.client.get("/api/benchmark/real")
+        self.assertEqual(result.status_code,200)
+        data=result.json()
+        self.assertTrue(data["available"])
+        self.assertEqual(data["report"]["interactions"],100000)
+        self.assertEqual(data["report"]["catalog_items"],1682)
+        self.assertEqual(data["report"]["eligible_test_users"],212)
+        self.assertEqual(data["report"]["test_cold_users"],155)
+        self.assertEqual(len(data["metrics"]),120)
+        self.assertFalse(any("userId" in row for row in data["metrics"]))
